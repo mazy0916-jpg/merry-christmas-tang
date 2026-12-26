@@ -1836,7 +1836,7 @@
       });
 
       // ============================================================
-      // 13. MEDIAPIPE HANDS GESTURE RECOGNITION
+      // 13. MEDIAPIPE HANDS GESTURE RECOGNITION (MOBILE + DESKTOP HARDENED)
       // ============================================================
       const HAND_CONNECTIONS = [
         [0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],
@@ -1844,19 +1844,27 @@
         [13,17],[17,18],[18,19],[19,20],[0,17]
       ];
 
-      function dist2D(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+      // Offscreen canvas fixes iOS Safari & mobile WebView video-to-WASM texture failures
+      const captureCanvas = document.createElement('canvas');
+      const captureCtx = captureCanvas.getContext('2d', { willReadFrequently: false });
+      let currentCamAspect = 1.0;
+      let modelReadyNotified = false;
 
-      function classifyHandGesture(landmarks) {
+      function dist2D(a, b, aspect = 1.0) {
+        return Math.hypot((a.x - b.x) * aspect, a.y - b.y);
+      }
+
+      function classifyHandGesture(landmarks, aspect) {
         const wrist = landmarks[0];
-        const palmScale = Math.max(dist2D(wrist, landmarks[9]), 0.08);
-        const indexExt = dist2D(wrist, landmarks[8]) > dist2D(wrist, landmarks[6]) * 1.12;
-        const middleExt = dist2D(wrist, landmarks[12]) > dist2D(wrist, landmarks[10]) * 1.12;
-        const ringExt = dist2D(wrist, landmarks[16]) > dist2D(wrist, landmarks[14]) * 1.12;
-        const pinkyExt = dist2D(wrist, landmarks[20]) > dist2D(wrist, landmarks[18]) * 1.12;
+        const palmScale = Math.max(dist2D(wrist, landmarks[9], aspect), 0.06);
+        const indexExt = dist2D(wrist, landmarks[8], aspect) > dist2D(wrist, landmarks[6], aspect) * 1.08;
+        const middleExt = dist2D(wrist, landmarks[12], aspect) > dist2D(wrist, landmarks[10], aspect) * 1.08;
+        const ringExt = dist2D(wrist, landmarks[16], aspect) > dist2D(wrist, landmarks[14], aspect) * 1.08;
+        const pinkyExt = dist2D(wrist, landmarks[20], aspect) > dist2D(wrist, landmarks[18], aspect) * 1.08;
         const extCount = [indexExt, middleExt, ringExt, pinkyExt].filter(Boolean).length;
-        const pinchNorm = dist2D(landmarks[4], landmarks[8]) / palmScale;
+        const pinchNorm = dist2D(landmarks[4], landmarks[8], aspect) / palmScale;
 
-        if (pinchNorm < 0.36 && (middleExt || ringExt || pinkyExt)) return 'pinch';
+        if (pinchNorm < 0.40 && (middleExt || ringExt || pinkyExt)) return 'pinch';
         if (extCount <= 1) return 'fist';
         if (extCount >= 3) return 'palm';
         return 'neutral';
@@ -1866,8 +1874,8 @@
         const w = handOverlay.width, h = handOverlay.height;
         handOverlayCtx.clearRect(0, 0, w, h);
         if (!landmarks) return;
-        handOverlayCtx.strokeStyle = 'rgba(253, 230, 138, 0.85)';
-        handOverlayCtx.lineWidth = 2;
+        handOverlayCtx.strokeStyle = 'rgba(253, 230, 138, 0.9)';
+        handOverlayCtx.lineWidth = 2.2;
         HAND_CONNECTIONS.forEach(([i, j]) => {
           handOverlayCtx.beginPath();
           handOverlayCtx.moveTo(landmarks[i].x * w, landmarks[i].y * h);
@@ -1877,13 +1885,17 @@
         handOverlayCtx.fillStyle = '#fffdf7';
         landmarks.forEach((pt, idx) => {
           handOverlayCtx.beginPath();
-          handOverlayCtx.arc(pt.x * w, pt.y * h, idx === 4 || idx === 8 ? 3.8 : 2.2, 0, Math.PI * 2);
+          handOverlayCtx.arc(pt.x * w, pt.y * h, idx === 4 || idx === 8 ? 4.2 : 2.4, 0, Math.PI * 2);
           handOverlayCtx.fill();
         });
       }
 
       function onHandResults(results) {
         if (!state.cameraActive) return;
+        if (!modelReadyNotified) {
+          modelReadyNotified = true;
+          gestureLiveBadge.textContent = '模型就绪 · 请举起手掌';
+        }
         const multi = results.multiHandLandmarks;
         if (!multi || multi.length === 0) {
           handOverlayCtx.clearRect(0, 0, handOverlay.width, handOverlay.height);
@@ -1893,7 +1905,7 @@
         }
         const lm = multi[0];
         drawHandSkeleton(lm);
-        const gesture = classifyHandGesture(lm);
+        const gesture = classifyHandGesture(lm, currentCamAspect);
 
         if (gesture === 'palm' || gesture === 'fist') {
           state.targetRotY = (0.5 - lm[9].x) * Math.PI * 2.4;
@@ -1903,13 +1915,13 @@
         if (gesture === state.pendingGesture) state.gestureStableFrames++;
         else { state.pendingGesture = gesture; state.gestureStableFrames = 1; }
 
-        if (state.gestureStableFrames >= 3) {
+        if (state.gestureStableFrames >= 2) {
           if (gesture === 'fist') {
             gestureLiveBadge.textContent = '✊ 握拳 · 星光圣诞树';
             state.lastPinchState = false;
             if (state.mode !== MODES.TREE) setMode(MODES.TREE);
           } else if (gesture === 'palm') {
-            gestureLiveBadge.textContent = '🖐 张掌 · 立体爱心';
+            gestureLiveBadge.textContent = '🖐 张掌 · 冰蓝爱心';
             state.lastPinchState = false;
             if (state.mode !== MODES.GALAXY) setMode(MODES.GALAXY);
           } else if (gesture === 'pinch') {
@@ -1925,29 +1937,46 @@
       async function startCameraTracking() {
         if (state.cameraLoading) return;
         if (typeof window.Hands === 'undefined') {
-          showToast('手势模型加载中，请稍候或使用右侧按钮操控');
+          showToast('手势识别脚本尚未加载完成，请稍候或刷新重试');
           return;
         }
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          showToast('当前环境不支持摄像头，已启用鼠标与按钮操控');
+          showToast('当前浏览器不支持摄像头，请在 Safari / Chrome 中打开');
           return;
         }
         state.cameraLoading = true;
         cameraBtnLabel.textContent = '启动中...';
+        gestureLiveBadge.textContent = '正在加载手势模型...';
+        modelReadyNotified = false;
+
         try {
           const stream = await navigator.mediaDevices.getUserMedia({
-            video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+            video: { width: { ideal: 480 }, height: { ideal: 480 }, facingMode: 'user' },
             audio: false
           });
           state.videoStream = stream;
+          webcamVideo.setAttribute('playsinline', '');
+          webcamVideo.setAttribute('webkit-playsinline', '');
+          webcamVideo.muted = true;
           webcamVideo.srcObject = stream;
           await webcamVideo.play();
+
+          // Wait briefly until mobile video dimensions are populated
+          for (let k = 0; k < 20 && (!webcamVideo.videoWidth || !webcamVideo.videoHeight); k++) {
+            await new Promise((r) => setTimeout(r, 80));
+          }
 
           if (!state.handsInstance) {
             const hands = new window.Hands({
               locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${file}`
             });
-            hands.setOptions({ maxNumHands: 1, modelComplexity: 1, minDetectionConfidence: 0.65, minTrackingConfidence: 0.6 });
+            // Lite model (complexity 0) + 0.5 confidence works reliably on iOS Safari & Android Chrome!
+            hands.setOptions({
+              maxNumHands: 1,
+              modelComplexity: 0,
+              minDetectionConfidence: 0.5,
+              minTrackingConfidence: 0.5
+            });
             hands.onResults(onHandResults);
             state.handsInstance = hands;
           }
@@ -1958,21 +1987,48 @@
           cameraPipWrapper.classList.add('flex');
           cameraDot.className = 'w-2 h-2 rounded-full bg-emerald-400 status-dot';
           cameraBtnLabel.textContent = '关闭手势';
-          showToast('手势识别已开启：握拳圣诞树 · 张掌爱心 · 捏合换回忆 ✨');
+          showToast('摄像头已开启，正在加载手势模型（首次约需 3～5 秒）✨');
 
           let busy = false;
-          async function loop() {
+          let lastSentTime = 0;
+          let consecutiveErrors = 0;
+
+          async function loop(now) {
             if (!state.handLoopActive || !state.cameraActive) return;
-            if (!busy && webcamVideo.readyState >= 2) {
+            // Throttle to ~15 FPS on mobile so WebGL + WASM never choke each other
+            if (!busy && now - lastSentTime > 65 && webcamVideo.readyState >= 2 && webcamVideo.videoWidth > 0) {
               busy = true;
-              try { await state.handsInstance.send({ image: webcamVideo }); } catch (e) {}
+              lastSentTime = now;
+              try {
+                const vw = webcamVideo.videoWidth;
+                const vh = webcamVideo.videoHeight;
+                currentCamAspect = vw / Math.max(vh, 1);
+                // Scale down to max 320px on longest side for fast mobile inference
+                const scale = Math.min(1, 320 / Math.max(vw, vh));
+                const cw = Math.max(160, Math.round(vw * scale));
+                const ch = Math.max(160, Math.round(vh * scale));
+                if (captureCanvas.width !== cw || captureCanvas.height !== ch) {
+                  captureCanvas.width = cw;
+                  captureCanvas.height = ch;
+                  handOverlay.width = cw;
+                  handOverlay.height = ch;
+                }
+                captureCtx.drawImage(webcamVideo, 0, 0, cw, ch);
+                await state.handsInstance.send({ image: captureCanvas });
+                consecutiveErrors = 0;
+              } catch (err) {
+                consecutiveErrors++;
+                if (consecutiveErrors === 3) {
+                  gestureLiveBadge.textContent = '模型加载失败，请检查网络';
+                }
+              }
               busy = false;
             }
             requestAnimationFrame(loop);
           }
           requestAnimationFrame(loop);
         } catch (err) {
-          showToast('未获得摄像头权限，可继续使用鼠标拖拽与右侧手势按钮');
+          showToast('未获得摄像头权限，可继续使用触屏拖拽与右侧按钮');
           stopCameraTracking();
         } finally {
           state.cameraLoading = false;
