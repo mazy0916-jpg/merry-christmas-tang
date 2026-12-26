@@ -306,18 +306,17 @@
     </p>
 
     <div class="hideable-ui mt-3.5 flex flex-wrap items-center gap-2 pointer-events-auto transition-all duration-300">
-      <button id="btn-upload-trigger" type="button" class="glass-btn px-3.5 py-1.5 rounded-full text-xs text-amber-100 flex items-center gap-1.5 cursor-pointer">
+      <label id="btn-upload-trigger" class="relative overflow-hidden glass-btn px-3.5 py-1.5 rounded-full text-xs text-amber-100 flex items-center gap-1.5 cursor-pointer">
         <span>📷</span>
         <span>上传回忆照片</span>
         <span id="photo-count-badge" class="px-1.5 py-0.5 rounded-full bg-amber-300/20 text-amber-200 text-[10px]">4</span>
-      </button>
+        <input id="photo-file-input" type="file" accept="image/*" multiple class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+      </label>
 
-      <button id="btn-manage-photos" type="button" class="glass-btn px-3 py-1.5 rounded-full text-xs text-slate-200/90 cursor-pointer">
+      <button id="btn-manage-photos" type="button" class="glass-btn px-3.5 py-1.5 rounded-full text-xs text-slate-200/90 cursor-pointer">
         管理相册
       </button>
     </div>
-
-    <input id="photo-file-input" type="file" accept="image/*" multiple class="sr-only" />
   </header>
 
   <!-- Top-Right Compact Utility Bar -->
@@ -401,22 +400,50 @@
 
   <!-- Photo Album Manager Modal -->
   <div id="photo-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-    <div class="glass-dark w-full max-w-lg rounded-3xl p-5 sm:p-6 max-h-[82vh] flex flex-col">
+    <div class="glass-dark w-full max-w-lg rounded-3xl p-5 sm:p-6 max-h-[84vh] flex flex-col">
       <div class="flex items-center justify-between mb-3">
         <div>
           <h2 class="text-base sm:text-lg font-medium text-amber-100 serif-cn">星光回忆相册</h2>
-          <p class="text-xs text-slate-300/75">点击任意照片立即聚焦，或上传你自己的照片</p>
+          <p id="album-capacity-hint" class="text-xs text-slate-300/75">最多可挂 60 张 · 点击照片聚焦，点 ✎ 可改名</p>
         </div>
         <button id="btn-close-modal" type="button" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-200 cursor-pointer">✕</button>
       </div>
 
-      <div id="photo-grid" class="grid grid-cols-3 sm:grid-cols-4 gap-2.5 overflow-y-auto custom-scroll pr-1 py-1 flex-1"></div>
+      <!-- Album / Recycle Bin Tabs -->
+      <div class="flex items-center gap-2 mb-3">
+        <button id="tab-album-active" type="button" class="glass-btn active px-3.5 py-1.5 rounded-full text-xs text-amber-100 cursor-pointer">
+          🎄 已挂照片 (<span id="tab-active-count">4</span>/60)
+        </button>
+        <button id="tab-album-trash" type="button" class="glass-btn px-3.5 py-1.5 rounded-full text-xs text-slate-200/85 cursor-pointer">
+          🗑️ 回收站 (<span id="tab-trash-count">0</span>)
+        </button>
+      </div>
 
-      <div class="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
-        <button id="btn-reset-photos" type="button" class="text-xs text-slate-300/80 hover:text-rose-300 transition cursor-pointer">恢复默认画作</button>
+      <!-- Inline Rename Bar -->
+      <div id="rename-bar" class="hidden mb-3 p-2.5 rounded-2xl bg-white/5 border border-amber-200/30 flex items-center gap-2">
+        <input id="rename-input" type="text" maxlength="28" placeholder="输入新的照片名字..." class="flex-1 bg-black/40 border border-white/15 rounded-xl px-3 py-1.5 text-xs text-amber-50 outline-none focus:border-amber-300/70" />
+        <button id="btn-rename-save" type="button" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-amber-300 text-slate-950 hover:bg-amber-200 cursor-pointer">保存</button>
+        <button id="btn-rename-cancel" type="button" class="px-2.5 py-1.5 rounded-xl text-xs bg-white/10 text-slate-200 hover:bg-white/20 cursor-pointer">取消</button>
+      </div>
+
+      <div id="photo-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 overflow-y-auto custom-scroll pr-1 py-1 flex-1 min-h-[160px]"></div>
+
+      <div id="modal-footer-active" class="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+        <button id="btn-reset-photos" type="button" class="text-xs text-slate-300/80 hover:text-rose-300 transition cursor-pointer">恢复默认 4 张</button>
         <div class="flex items-center gap-2">
-          <button id="btn-modal-upload" type="button" class="glass-btn px-4 py-1.5 rounded-full text-xs text-amber-100 cursor-pointer">+ 添加本地照片</button>
+          <label id="btn-modal-upload" class="relative overflow-hidden glass-btn px-4 py-1.5 rounded-full text-xs text-amber-100 cursor-pointer inline-flex items-center">
+            <span>+ 添加本地照片</span>
+            <input id="modal-photo-file-input" type="file" accept="image/*" multiple class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+          </label>
           <button id="btn-modal-done" type="button" class="px-4 py-1.5 rounded-full text-xs font-medium bg-amber-300 text-slate-950 hover:bg-amber-200 transition cursor-pointer">完成</button>
+        </div>
+      </div>
+
+      <div id="modal-footer-trash" class="hidden mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+        <button id="btn-empty-trash" type="button" class="text-xs text-rose-300/85 hover:text-rose-200 transition cursor-pointer">清空回收站</button>
+        <div class="flex items-center gap-2">
+          <button id="btn-restore-all-trash" type="button" class="glass-btn px-4 py-1.5 rounded-full text-xs text-emerald-200 cursor-pointer">↺ 全部恢复</button>
+          <button id="btn-modal-done-trash" type="button" class="px-4 py-1.5 rounded-full text-xs font-medium bg-amber-300 text-slate-950 hover:bg-amber-200 transition cursor-pointer">完成</button>
         </div>
       </div>
     </div>
@@ -496,6 +523,9 @@
         photoBag: [],
         heartBlend: 0,
         photos: [],
+        deletedPhotos: [],
+        albumTab: 'active',
+        renamingPhotoId: null,
         cameraActive: false,
         cameraLoading: false,
         handsInstance: null,
@@ -589,8 +619,22 @@
       const photoGrid = document.getElementById('photo-grid');
       const btnCloseModal = document.getElementById('btn-close-modal');
       const btnModalDone = document.getElementById('btn-modal-done');
+      const btnModalDoneTrash = document.getElementById('btn-modal-done-trash');
       const btnModalUpload = document.getElementById('btn-modal-upload');
+      const modalPhotoFileInput = document.getElementById('modal-photo-file-input');
       const btnResetPhotos = document.getElementById('btn-reset-photos');
+      const tabAlbumActive = document.getElementById('tab-album-active');
+      const tabAlbumTrash = document.getElementById('tab-album-trash');
+      const tabActiveCount = document.getElementById('tab-active-count');
+      const tabTrashCount = document.getElementById('tab-trash-count');
+      const modalFooterActive = document.getElementById('modal-footer-active');
+      const modalFooterTrash = document.getElementById('modal-footer-trash');
+      const btnRestoreAllTrash = document.getElementById('btn-restore-all-trash');
+      const btnEmptyTrash = document.getElementById('btn-empty-trash');
+      const renameBar = document.getElementById('rename-bar');
+      const renameInput = document.getElementById('rename-input');
+      const btnRenameSave = document.getElementById('btn-rename-save');
+      const btnRenameCancel = document.getElementById('btn-rename-cancel');
       const toastEl = document.getElementById('toast');
 
       let toastTimer = null;
@@ -1594,16 +1638,19 @@
           mesh.add(halo);
           mesh.userData.halo = halo;
 
-          // Position in Tree mode (gracefully floating around tree silhouette)
-          const hNorm = 0.16 + ((idx + 0.5) / Math.max(count, 1)) * 0.64;
-          const angle = idx * 2.15 + 0.5;
-          const r = (1 - hNorm) * TREE_MAX_RADIUS * 1.14 + 0.62;
+          // Position in Tree mode (golden-angle spiral wraps up to 60 photos evenly around tree)
+          const frac = (idx + 0.5) / Math.max(count, 1);
+          const hNorm = 0.12 + frac * 0.72;
+          const angle = idx * 2.399963 + 0.45;
+          const layerOffset = count > 24 ? ((idx % 2) * 0.48) : 0;
+          const r = (1 - hNorm) * TREE_MAX_RADIUS * 1.16 + 0.64 + layerOffset;
           p.treePos = new THREE.Vector3(Math.cos(angle) * r, TREE_BASE_Y + hNorm * TREE_HEIGHT, Math.sin(angle) * r);
 
-          // Position in 3D Heart mode (orbiting gracefully in 360° around the plump 3D heart)
-          const hAngle = (idx / Math.max(count, 1)) * Math.PI * 2 + 0.35;
-          const hElev = ((idx % 3) - 1) * 2.4 + 0.6;
-          const hOrbitR = 6.9 + (idx % 2) * 0.9;
+          // Position in 3D Heart mode (multi-ring 360° spherical shell around the plump 3D heart)
+          const hAngle = idx * 2.399963 + 0.35;
+          const ringIdx = idx % 5;
+          const hElev = (ringIdx - 2) * 1.75 + 0.5;
+          const hOrbitR = 7.1 + (idx % 3) * 0.68 - Math.abs(ringIdx - 2) * 0.32;
           p.heartPos = new THREE.Vector3(
             Math.cos(hAngle) * hOrbitR,
             hElev,
@@ -1800,25 +1847,79 @@
       btnNextPhoto.addEventListener('click', () => setMode(MODES.FOCUS, state.focusedPhotoIndex + 1));
 
       // ============================================================
-      // 12. PHOTO UPLOAD & ALBUM MANAGER
+      // 12. PHOTO UPLOAD (MOBILE-HARDENED), RENAME & RECYCLE BIN (UP TO 60)
       // ============================================================
-      function handleFilesSelected(files) {
+      const MAX_PHOTOS = 60;
+
+      function isLikelyImageFile(file) {
+        if (!file) return false;
+        if (file.type && file.type.startsWith('image/')) return true;
+        if (!file.type) return true; // Android / WeChat pickers often leave file.type empty
+        return /\.(jpe?g|png|gif|webp|bmp|heic|heif|avif)$/i.test(file.name || '');
+      }
+
+      // Downscale large phone photos to <=960px JPEG so mobile RAM & WebGL textures stay fast even at 60 photos
+      function compressPhoneImage(file) {
+        return new Promise((resolve, reject) => {
+          const objUrl = URL.createObjectURL(file);
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const MAX_DIM = 960;
+              let w = img.naturalWidth || img.width || 800;
+              let h = img.naturalHeight || img.height || 600;
+              if (w > MAX_DIM || h > MAX_DIM) {
+                const ratio = Math.min(MAX_DIM / w, MAX_DIM / h);
+                w = Math.max(1, Math.round(w * ratio));
+                h = Math.max(1, Math.round(h * ratio));
+              }
+              const c = document.createElement('canvas');
+              c.width = w;
+              c.height = h;
+              const ctx = c.getContext('2d');
+              ctx.drawImage(img, 0, 0, w, h);
+              const dataUrl = c.toDataURL('image/jpeg', 0.86);
+              URL.revokeObjectURL(objUrl);
+              resolve(dataUrl);
+            } catch (err) {
+              URL.revokeObjectURL(objUrl);
+              reject(err);
+            }
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(objUrl);
+            const reader = new FileReader();
+            reader.onload = (ev) => resolve(ev.target.result);
+            reader.onerror = () => reject(new Error('Image load failed'));
+            reader.readAsDataURL(file);
+          };
+          img.src = objUrl;
+        });
+      }
+
+      async function handleFilesSelected(files) {
         if (!files || files.length === 0) return;
-        const validFiles = Array.from(files).filter((f) => f.type.startsWith('image/'));
+        const validFiles = Array.from(files).filter(isLikelyImageFile);
         if (validFiles.length === 0) {
-          showToast('请选择图片格式文件（JPG / PNG / WebP）');
+          showToast('请选择图片格式文件（JPG / PNG / WebP / HEIC）');
           return;
         }
 
-        const hasOnlyDefaults = state.photos.every((p) => p.id.startsWith('default-'));
-        if (hasOnlyDefaults && validFiles.length >= 3) state.photos = [];
+        const remaining = MAX_PHOTOS - state.photos.length;
+        if (remaining <= 0) {
+          showToast(`圣诞树已挂满 ${MAX_PHOTOS} 张照片，可先在「管理相册」移除几张再上传`);
+          return;
+        }
 
-        let loadedCount = 0;
-        validFiles.forEach((file) => {
-          const reader = new FileReader();
-          reader.onload = (ev) => {
-            const dataUrl = ev.target.result;
-            const cleanName = file.name.replace(/\.[^.]+$/, '') || '圣诞回忆';
+        const batch = validFiles.slice(0, remaining);
+        showToast(`正在处理 ${batch.length} 张照片...`, 2000);
+
+        let added = 0;
+        let failed = 0;
+        for (const file of batch) {
+          try {
+            const dataUrl = await compressPhoneImage(file);
+            const cleanName = (file.name || '').replace(/\.[^.]+$/, '').trim() || `圣诞回忆 ${state.photos.length + 1}`;
             state.photos.unshift({
               id: 'user-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
               title: cleanName,
@@ -1828,64 +1929,227 @@
               treePos: new THREE.Vector3(),
               heartPos: new THREE.Vector3()
             });
-            loadedCount++;
-            if (loadedCount === validFiles.length) {
-              if (state.photos.length > 20) state.photos = state.photos.slice(0, 20);
-              rebuildPhotoMeshes();
-              setMode(MODES.FOCUS, 0);
-              showToast(`已成功添加 ${validFiles.length} 张回忆照片 ✨`);
-            }
-          };
-          reader.readAsDataURL(file);
-        });
+            added++;
+          } catch (err) {
+            failed++;
+          }
+        }
+
+        if (added > 0) {
+          rebuildPhotoMeshes();
+          setMode(MODES.FOCUS, 0);
+          const extra = validFiles.length > remaining ? `（已达 ${MAX_PHOTOS} 张上限）` : (failed > 0 ? `，${failed} 张格式不支持已跳过` : '');
+          showToast(`已成功挂上 ${added} 张回忆照片 ✨${extra}`);
+        } else {
+          showToast('照片读取失败，建议尝试 JPG 或 PNG 格式的图片');
+        }
       }
 
-      btnUploadTrigger.addEventListener('click', () => photoFileInput.click());
-      btnModalUpload.addEventListener('click', () => photoFileInput.click());
       photoFileInput.addEventListener('change', (e) => {
         handleFilesSelected(e.target.files);
-        photoFileInput.value = '';
+        e.target.value = '';
+      });
+      modalPhotoFileInput.addEventListener('change', (e) => {
+        handleFilesSelected(e.target.files);
+        e.target.value = '';
       });
 
-      function renderPhotoModalGrid() {
-        photoGrid.innerHTML = '';
-        state.photos.forEach((p, idx) => {
-          const item = document.createElement('div');
-          item.className = 'relative group rounded-xl overflow-hidden border border-amber-200/20 bg-slate-900 aspect-video cursor-pointer';
-          item.innerHTML = `
-            <img src="${p.dataUrl}" alt="${p.title}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
-            <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-2 py-1.5 text-[10px] text-amber-100 truncate">${p.title}</div>
-            <button type="button" data-del-idx="${idx}" class="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-black/70 hover:bg-rose-500 text-white text-[10px] flex items-center justify-center opacity-85 sm:opacity-0 group-hover:opacity-100 transition cursor-pointer" title="删除">✕</button>
-          `;
-          item.addEventListener('click', (e) => {
-            if (e.target.closest('[data-del-idx]')) return;
-            closeModal();
-            setMode(MODES.FOCUS, idx);
-          });
-          item.querySelector('[data-del-idx]').addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (state.photos.length <= 1) {
-              showToast('至少保留 1 张回忆照片哦');
-              return;
-            }
-            state.photos.splice(idx, 1);
-            rebuildPhotoMeshes();
-          });
-          photoGrid.appendChild(item);
-        });
+      function escapeHtml(str) {
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       }
 
+      function closeRenameBar() {
+        state.renamingPhotoId = null;
+        renameBar.classList.add('hidden');
+        renameInput.value = '';
+      }
+
+      function openRenameBar(photo) {
+        state.renamingPhotoId = photo.id;
+        renameInput.value = photo.title;
+        renameBar.classList.remove('hidden');
+        setTimeout(() => {
+          renameInput.focus();
+          renameInput.select();
+        }, 40);
+      }
+
+      function commitRename() {
+        if (!state.renamingPhotoId) return;
+        const newName = renameInput.value.trim();
+        if (!newName) {
+          showToast('照片名字不能为空哦');
+          return;
+        }
+        const photo = state.photos.find((p) => p.id === state.renamingPhotoId);
+        if (photo) {
+          photo.title = newName;
+          if (photo.texture && photo.texture.dispose) photo.texture.dispose();
+          photo.texture = createGoldFramedTexture(photo.dataUrl, newName);
+          if (photo.mesh && photo.mesh.material) {
+            photo.mesh.material.map = photo.texture;
+            photo.mesh.material.needsUpdate = true;
+          }
+          updateFocusBarUI();
+          showToast(`已改名为「${newName}」✨`);
+        }
+        closeRenameBar();
+        renderPhotoModalGrid();
+      }
+
+      btnRenameSave.addEventListener('click', commitRename);
+      btnRenameCancel.addEventListener('click', closeRenameBar);
+      renameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') commitRename();
+        if (e.key === 'Escape') closeRenameBar();
+      });
+
+      function switchAlbumTab(tab) {
+        state.albumTab = tab;
+        closeRenameBar();
+        if (tab === 'active') {
+          tabAlbumActive.classList.add('active');
+          tabAlbumTrash.classList.remove('active');
+          modalFooterActive.classList.remove('hidden');
+          modalFooterTrash.classList.add('hidden');
+        } else {
+          tabAlbumTrash.classList.add('active');
+          tabAlbumActive.classList.remove('active');
+          modalFooterTrash.classList.remove('hidden');
+          modalFooterActive.classList.add('hidden');
+        }
+        renderPhotoModalGrid();
+      }
+
+      tabAlbumActive.addEventListener('click', () => switchAlbumTab('active'));
+      tabAlbumTrash.addEventListener('click', () => switchAlbumTab('trash'));
+
+      function renderPhotoModalGrid() {
+        tabActiveCount.textContent = String(state.photos.length);
+        tabTrashCount.textContent = String(state.deletedPhotos.length);
+        photoGrid.innerHTML = '';
+
+        if (state.albumTab === 'active') {
+          state.photos.forEach((p, idx) => {
+            const safeTitle = escapeHtml(p.title);
+            const item = document.createElement('div');
+            item.className = 'relative group rounded-xl overflow-hidden border border-amber-200/20 bg-slate-900 aspect-video cursor-pointer';
+            item.innerHTML = `
+              <img src="${p.dataUrl}" alt="${safeTitle}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+              <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent px-2 py-1.5 text-[11px] text-amber-100 truncate">${safeTitle}</div>
+              <div class="absolute top-1.5 right-1.5 flex items-center gap-1">
+                <button type="button" data-rename-idx="${idx}" class="w-6 h-6 rounded-full bg-black/75 hover:bg-amber-400 hover:text-slate-950 text-amber-100 text-[11px] flex items-center justify-center transition cursor-pointer" title="修改名字">✎</button>
+                <button type="button" data-del-idx="${idx}" class="w-6 h-6 rounded-full bg-black/75 hover:bg-rose-500 text-white text-[10px] flex items-center justify-center transition cursor-pointer" title="移入回收站">✕</button>
+              </div>
+            `;
+            item.addEventListener('click', (e) => {
+              if (e.target.closest('[data-del-idx]') || e.target.closest('[data-rename-idx]')) return;
+              closeModal();
+              setMode(MODES.FOCUS, idx);
+            });
+            item.querySelector('[data-rename-idx]').addEventListener('click', (e) => {
+              e.stopPropagation();
+              openRenameBar(p);
+            });
+            item.querySelector('[data-del-idx]').addEventListener('click', (e) => {
+              e.stopPropagation();
+              if (state.photos.length <= 1) {
+                showToast('圣诞树上至少保留 1 张回忆照片哦');
+                return;
+              }
+              const [removed] = state.photos.splice(idx, 1);
+              if (removed) {
+                state.deletedPhotos.unshift(removed);
+                if (state.renamingPhotoId === removed.id) closeRenameBar();
+              }
+              rebuildPhotoMeshes();
+              showToast(`已将「${removed.title}」移入回收站，可随时恢复`);
+            });
+            photoGrid.appendChild(item);
+          });
+        } else {
+          if (state.deletedPhotos.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'col-span-2 sm:col-span-3 py-10 text-center text-xs text-slate-400';
+            empty.textContent = '回收站空空如也，误删的照片会暂存在这里 ✨';
+            photoGrid.appendChild(empty);
+            return;
+          }
+          state.deletedPhotos.forEach((p, idx) => {
+            const safeTitle = escapeHtml(p.title);
+            const item = document.createElement('div');
+            item.className = 'relative rounded-xl overflow-hidden border border-white/15 bg-slate-900 aspect-video';
+            item.innerHTML = `
+              <img src="${p.dataUrl}" alt="${safeTitle}" class="w-full h-full object-cover opacity-70" />
+              <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-2 py-1.5 flex items-center justify-between gap-1">
+                <span class="text-[10px] text-slate-200 truncate">${safeTitle}</span>
+                <button type="button" data-restore-idx="${idx}" class="shrink-0 px-2 py-0.5 rounded-full bg-emerald-400/90 hover:bg-emerald-300 text-slate-950 text-[10px] font-medium cursor-pointer">↺ 恢复</button>
+              </div>
+              <button type="button" data-purge-idx="${idx}" class="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-black/75 hover:bg-rose-500 text-white text-[10px] flex items-center justify-center cursor-pointer" title="彻底删除">✕</button>
+            `;
+            item.querySelector('[data-restore-idx]').addEventListener('click', (e) => {
+              e.stopPropagation();
+              if (state.photos.length >= MAX_PHOTOS) {
+                showToast(`已达 ${MAX_PHOTOS} 张上限，请先移出几张再恢复`);
+                return;
+              }
+              const [restored] = state.deletedPhotos.splice(idx, 1);
+              if (restored) {
+                restored.texture = createGoldFramedTexture(restored.dataUrl, restored.title);
+                state.photos.unshift(restored);
+                rebuildPhotoMeshes();
+                showToast(`已恢复「${restored.title}」到圣诞树 ✨`);
+              }
+            });
+            item.querySelector('[data-purge-idx]').addEventListener('click', (e) => {
+              e.stopPropagation();
+              const [purged] = state.deletedPhotos.splice(idx, 1);
+              if (purged && purged.texture && purged.texture.dispose) purged.texture.dispose();
+              renderPhotoModalGrid();
+              showToast('已彻底删除该照片');
+            });
+            photoGrid.appendChild(item);
+          });
+        }
+      }
+
+      btnRestoreAllTrash.addEventListener('click', () => {
+        if (state.deletedPhotos.length === 0) return;
+        const canRestore = Math.min(state.deletedPhotos.length, MAX_PHOTOS - state.photos.length);
+        if (canRestore <= 0) {
+          showToast(`已达 ${MAX_PHOTOS} 张上限`);
+          return;
+        }
+        const batch = state.deletedPhotos.splice(0, canRestore);
+        batch.forEach((p) => {
+          p.texture = createGoldFramedTexture(p.dataUrl, p.title);
+          state.photos.unshift(p);
+        });
+        rebuildPhotoMeshes();
+        showToast(`已从回收站恢复 ${batch.length} 张照片 ✨`);
+      });
+
+      btnEmptyTrash.addEventListener('click', () => {
+        if (state.deletedPhotos.length === 0) return;
+        state.deletedPhotos.forEach((p) => { if (p.texture && p.texture.dispose) p.texture.dispose(); });
+        state.deletedPhotos = [];
+        renderPhotoModalGrid();
+        showToast('已清空回收站');
+      });
+
       function closeModal() {
+        closeRenameBar();
         photoModal.classList.add('hidden');
         photoModal.classList.remove('flex');
       }
       btnManagePhotos.addEventListener('click', () => {
-        renderPhotoModalGrid();
+        switchAlbumTab('active');
         photoModal.classList.remove('hidden');
         photoModal.classList.add('flex');
       });
       btnCloseModal.addEventListener('click', closeModal);
       btnModalDone.addEventListener('click', closeModal);
+      btnModalDoneTrash.addEventListener('click', closeModal);
       photoModal.addEventListener('click', (e) => { if (e.target === photoModal) closeModal(); });
       btnResetPhotos.addEventListener('click', () => {
         loadDefaultPhotos();
@@ -2559,7 +2823,10 @@
             tempVec.set(baseTgt.x, baseTgt.y + Math.sin(t * 1.3 + i) * 0.16, baseTgt.z);
             p.mesh.position.lerp(tempVec, 0.075);
             p.mesh.quaternion.slerp(invTreeQuat, 0.085);
-            const s = propsReveal * (isTree ? 0.78 : 1.02);
+            const pc = state.photos.length;
+            const treeScale = pc <= 10 ? 0.78 : pc <= 24 ? 0.64 : pc <= 42 ? 0.54 : 0.46;
+            const heartScale = pc <= 12 ? 1.0 : pc <= 28 ? 0.82 : 0.68;
+            const s = propsReveal * (isTree ? treeScale : heartScale);
             p.mesh.scale.lerp(tempVec.set(s, s, s), 0.085);
             if (p.mesh.userData.halo) {
               p.mesh.userData.halo.material.opacity += (0.18 - p.mesh.userData.halo.material.opacity) * 0.1;
